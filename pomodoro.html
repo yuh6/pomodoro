@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>25:00 - 专心 - 番茄钟</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1e1e2e;
+    --surface: #2a2a3e;
+    --text: #e0e0f0;
+    --text-dim: #9090a8;
+    --work: #ff6347;
+    --work-glow: rgba(255, 99, 71, 0.35);
+    --short-break: #4caf50;
+    --short-break-glow: rgba(76, 175, 80, 0.35);
+    --long-break: #2196f3;
+    --long-break-glow: rgba(33, 150, 243, 0.35);
+    --ring-bg: #363650;
+    --btn-bg: #363650;
+    --btn-hover: #454570;
+    --radius: 14px;
+  }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    padding: 20px;
+  }
+
+  /* ---- Session label ---- */
+  .session-label {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    transition: color 0.4s;
+  }
+  .session-label.work { color: var(--work); }
+  .session-label.short-break { color: var(--short-break); }
+  .session-label.long-break { color: var(--long-break); }
+
+  /* ---- Ring container ---- */
+  .ring-container {
+    position: relative;
+    width: 300px;
+    height: 300px;
+  }
+
+  svg.ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 14;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--work);
+    stroke-width: 14;
+    stroke-linecap: round;
+    transition: stroke 0.5s, filter 0.5s;
+    filter: drop-shadow(0 0 10px var(--work-glow));
+  }
+
+  /* ---- Center time ---- */
+  .time-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .time-text {
+    font-family: 'Consolas', 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 48px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  .time-hint {
+    font-size: 13px;
+    color: var(--text-dim);
+    opacity: 0.7;
+  }
+
+  /* ---- Counter ---- */
+  .counter {
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .counter strong { color: var(--text); font-size: 16px; }
+
+  /* ---- Buttons ---- */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 26px;
+    cursor: pointer;
+    color: var(--text);
+    background: var(--btn-bg);
+    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    letter-spacing: 0.03em;
+    outline: none;
+  }
+  button:hover { background: var(--btn-hover); transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+
+  button.primary {
+    background: var(--work);
+    color: #fff;
+    min-width: 110px;
+    font-size: 15px;
+    padding: 14px 32px;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+
+  button.icon-btn {
+    width: 46px; height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---- Settings row ---- */
+  .settings-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .settings-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .settings-row input[type=number] {
+    width: 52px;
+    padding: 5px 8px;
+    border: 1px solid var(--ring-bg);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    text-align: center;
+    outline: none;
+  }
+  .settings-row input[type=number]:focus { border-color: var(--work); }
+
+  .settings-row input[type=checkbox] { accent-color: var(--work); }
+
+  .sound-toggle {
+    font-size: 18px;
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+    background: none;
+    padding: 4px;
+  }
+  .sound-toggle:hover { opacity: 1; }
+  .sound-toggle.muted { opacity: 0.35; }
+
+  /* ---- Footer ---- */
+  .footer {
+    font-size: 12px;
+    color: var(--text-dim);
+    opacity: 0.5;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="session-label work" id="sessionLabel">专心</div>
+
+  <div class="ring-container">
+    <svg class="ring" viewBox="0 0 200 200">
+      <circle class="ring-bg" cx="100" cy="100" r="90"/>
+      <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="90"
+              stroke-dasharray="565.487" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display">
+      <span class="time-text" id="timeText">25:00</span>
+      <span class="time-hint" id="timeHint">点击开始</span>
+    </div>
+  </div>
+
+  <div class="counter">已完成 <strong id="pomodoroCount">0</strong> 个番茄</div>
+
+  <div class="btn-row">
+    <button class="icon-btn" id="btnReset" title="重置 (R)">&#x21BA;</button>
+    <button class="primary" id="btnStart">开始</button>
+    <button class="icon-btn" id="btnSkip" title="跳过 (S)">&#x23ED;</button>
+  </div>
+
+  <div class="settings-row">
+    <label>专注 <input type="number" id="workMinutes" value="25" min="1" max="99" title="工作分钟数"></label>
+    <label>短休 <input type="number" id="shortBreakMinutes" value="5" min="1" max="99" title="短休息分钟数"></label>
+    <label>长休 <input type="number" id="longBreakMinutes" value="15" min="1" max="99" title="长休息分钟数"></label>
+    <span class="sound-toggle" id="btnSound" title="切换声音">&#x1F50A;</span>
+  </div>
+
+  <div class="footer">
+    空格 开始/暂停 &middot; R 重置 &middot; S 跳过
+  </div>
+</div>
+
+<script>
+// ── Constants ───────────────────────────────────────────────
+const CIRCUMFERENCE = 2 * Math.PI * 90; // r=90 → ~565.487
+
+// ── State ───────────────────────────────────────────────────
+let sessionIndex = 0;           // 0-7 in the 8-phase cycle
+let completedPomodoros = 0;
+let timeRemaining = 25 * 60;   // seconds
+let totalDuration = 25 * 60;
+let running = false;
+let tickId = null;
+let soundEnabled = true;
+
+// ── DOM refs ────────────────────────────────────────────────
+const sessionLabel = document.getElementById('sessionLabel');
+const ringProgress = document.getElementById('ringProgress');
+const timeText = document.getElementById('timeText');
+const timeHint = document.getElementById('timeHint');
+const pomodoroCount = document.getElementById('pomodoroCount');
+const btnStart = document.getElementById('btnStart');
+const btnReset = document.getElementById('btnReset');
+const btnSkip = document.getElementById('btnSkip');
+const btnSound = document.getElementById('btnSound');
+const inputWork = document.getElementById('workMinutes');
+const inputShort = document.getElementById('shortBreakMinutes');
+const inputLong = document.getElementById('longBreakMinutes');
+
+// ── Audio context (lazy-init, must be after user gesture) ──
+let audioCtx = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function playBeep(freq, duration, startTime) {
+  if (!audioCtx || !soundEnabled) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.3, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+function playChime() {
+  if (!soundEnabled) return;
+  initAudio();
+  const now = audioCtx.currentTime;
+  [523.25, 659.25, 783.99].forEach((freq, i) => playBeep(freq, 0.25, now + i * 0.18));
+}
+
+function playTada() {
+  if (!soundEnabled) return;
+  initAudio();
+  const now = audioCtx.currentTime;
+  [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => playBeep(freq, 0.35, now + i * 0.2));
+}
+
+// ── Session helpers ─────────────────────────────────────────
+function getSessionType(index) {
+  if (index % 2 === 0) return 'work';           // 0, 2, 4, 6
+  if (index === 7) return 'long_break';
+  return 'short_break';                          // 1, 3, 5
+}
+
+function getDuration(type) {
+  if (type === 'work') return parseInt(inputWork.value, 10) * 60;
+  if (type === 'long_break') return parseInt(inputLong.value, 10) * 60;
+  return parseInt(inputShort.value, 10) * 60;
+}
+
+function getTypeLabel(type) {
+  if (type === 'work') return '专心';
+  if (type === 'long_break') return '长休息';
+  return '短休息';
+}
+
+// ── Display ─────────────────────────────────────────────────
+function updateDisplay() {
+  const mm = Math.floor(timeRemaining / 60);
+  const ss = Math.floor(timeRemaining % 60);
+  const display = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  timeText.textContent = display;
+
+  const fraction = timeRemaining / totalDuration;
+  ringProgress.style.strokeDashoffset = CIRCUMFERENCE * (1 - fraction);
+
+  document.title = `${display} - ${getTypeLabel(getSessionType(sessionIndex))} - 番茄钟`;
+
+  if (running) {
+    timeHint.textContent = getTypeLabel(getSessionType(sessionIndex));
+  } else if (timeRemaining === totalDuration) {
+    timeHint.textContent = '点击开始';
+  } else {
+    timeHint.textContent = '已暂停';
+  }
+}
+
+function updateProgressColor() {
+  const type = getSessionType(sessionIndex);
+  const root = document.documentElement.style;
+  if (type === 'work') {
+    ringProgress.style.stroke = 'var(--work)';
+    ringProgress.style.filter = 'drop-shadow(0 0 10px var(--work-glow))';
+  } else if (type === 'short_break') {
+    ringProgress.style.stroke = 'var(--short-break)';
+    ringProgress.style.filter = 'drop-shadow(0 0 10px var(--short-break-glow))';
+  } else {
+    ringProgress.style.stroke = 'var(--long-break)';
+    ringProgress.style.filter = 'drop-shadow(0 0 10px var(--long-break-glow))';
+  }
+
+  sessionLabel.className = 'session-label ' + type;
+  sessionLabel.textContent = getTypeLabel(type);
+
+  if (!running && timeRemaining === totalDuration) {
+    btnStart.style.background = `var(--${type === 'work' ? 'work' : type === 'short_break' ? 'short-break' : 'long-break'})`;
+  }
+}
+
+function updateAllDisplay() {
+  updateDisplay();
+  updateProgressColor();
+  pomodoroCount.textContent = completedPomodoros;
+}
+
+// ── Notifications ───────────────────────────────────────────
+function sendNotification(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>' });
+  }
+}
+
+function requestNotificationPermission() {
+  if (Notification.permission === 'default') {
+    // Request on first user interaction
+    document.addEventListener('click', function handler() {
+      Notification.requestPermission();
+      document.removeEventListener('click', handler);
+    }, { once: true });
+  }
+}
+requestNotificationPermission();
+
+// ── Timer engine ────────────────────────────────────────────
+function start() {
+  if (running) { pause(); return; }
+
+  initAudio(); // must be called in user-gesture context
+
+  running = true;
+  btnStart.textContent = '暂停';
+  timeHint.textContent = getTypeLabel(getSessionType(sessionIndex));
+
+  // Use performance.now for drift-free timing
+  const startTime = performance.now();
+  const startRemaining = timeRemaining;
+
+  function tick() {
+    if (!running) return;
+
+    const elapsed = (performance.now() - startTime) / 1000;
+    timeRemaining = Math.max(0, startRemaining - elapsed);
+
+    updateDisplay();
+
+    if (timeRemaining <= 0) {
+      sessionComplete();
+      return;
+    }
+
+    tickId = requestAnimationFrame(tick);
+  }
+
+  tickId = requestAnimationFrame(tick);
+}
+
+function pause() {
+  running = false;
+  if (tickId) { cancelAnimationFrame(tickId); tickId = null; }
+  btnStart.textContent = '开始';
+  btnStart.style.background = '';
+  timeHint.textContent = '已暂停';
+  updateDisplay();
+}
+
+function reset() {
+  pause();
+  timeRemaining = totalDuration;
+  updateAllDisplay();
+  btnStart.style.background = '';
+}
+
+function skip() {
+  pause();
+  advanceSession();
+  updateAllDisplay();
+  btnStart.style.background = '';
+}
+
+// ── Session transitions ─────────────────────────────────────
+function sessionComplete() {
+  running = false;
+  if (tickId) { cancelAnimationFrame(tickId); tickId = null; }
+
+  const completedType = getSessionType(sessionIndex);
+  if (completedType === 'work') {
+    completedPomodoros++;
+    pomodoroCount.textContent = completedPomodoros;
+    sendNotification('🍅 番茄完成！', `${completedPomodoros} 个番茄已完成。休息一下吧！`);
+    playTada();
+  } else {
+    sendNotification('⏰ 休息结束', '该开始新的番茄了！');
+    playChime();
+  }
+
+  advanceSession();
+  updateAllDisplay();
+  btnStart.textContent = '开始';
+  btnStart.style.background = '';
+
+  // Auto-start (short pause to let the user absorb the notification)
+  setTimeout(() => {
+    if (!running) start();
+  }, 1200);
+}
+
+function advanceSession() {
+  sessionIndex = (sessionIndex + 1) % 8;
+  const type = getSessionType(sessionIndex);
+  totalDuration = getDuration(type);
+  timeRemaining = totalDuration;
+}
+
+// ── Settings change handlers ─────────────────────────────────
+function onSettingsChanged() {
+  if (running) { pause(); }
+  const type = getSessionType(sessionIndex);
+  totalDuration = getDuration(type);
+  timeRemaining = totalDuration;
+  updateAllDisplay();
+  btnStart.style.background = '';
+}
+
+inputWork.addEventListener('change', onSettingsChanged);
+inputShort.addEventListener('change', onSettingsChanged);
+inputLong.addEventListener('change', onSettingsChanged);
+
+// ── Button events ───────────────────────────────────────────
+btnStart.addEventListener('click', start);
+btnReset.addEventListener('click', reset);
+btnSkip.addEventListener('click', skip);
+
+btnSound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? '🔊' : '🔇';
+  btnSound.classList.toggle('muted', !soundEnabled);
+});
+
+// ── Keyboard shortcuts ──────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); start(); }
+  if (e.code === 'KeyR') { reset(); }
+  if (e.code === 'KeyS') { skip(); }
+});
+
+// ── Init ────────────────────────────────────────────────────
+updateAllDisplay();
+btnStart.style.background = 'var(--work)';
+</script>
+</body>
+</html>
